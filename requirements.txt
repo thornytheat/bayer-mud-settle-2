@@ -1,0 +1,2 @@
+# Python 3.11 standard library only; no third-party packages required.
+# All numerical, SQLite WAL storage, CLI, and HTTP capabilities use built-in modules.

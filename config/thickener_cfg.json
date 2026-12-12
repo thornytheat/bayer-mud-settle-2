@@ -1,0 +1,38 @@
+{
+  "plant_code": "BAYER-HP-DIGEST-04",
+  "window_duration_ms": 300000,
+  "allowed_lateness_ms": 60000,
+  "default_micro_batch_size": 16,
+  "decimal_precision": 48,
+  "step_defaults": {
+    "learning_rate": "0.045",
+    "l2_penalty": "0.002",
+    "max_grad_norm": "2.5",
+    "bias_init": "1.65"
+  },
+  "active_rule_version": "floc-v1",
+  "rule_profiles": {
+    "floc-v1": {
+      "scale_cap": 12.0,
+      "sentinel_values": [-999.0, -9999.0, 999999.0],
+      "features": {
+        "floc_dosage_gpt": {"center": 48.0, "spread": 14.0},
+        "solids_pct": {"center": 9.5, "spread": 2.4},
+        "caustic_ratio": {"center": 1.48, "spread": 0.16},
+        "temp_c": {"center": 96.0, "spread": 4.5},
+        "si_al_ratio": {"center": 0.085, "spread": 0.035}
+      }
+    },
+    "floc-v2": {
+      "scale_cap": 10.0,
+      "sentinel_values": [-999.0, -9999.0, 999999.0],
+      "features": {
+        "floc_dosage_gpt": {"center": 56.0, "spread": 12.0},
+        "solids_pct": {"center": 10.2, "spread": 2.0},
+        "caustic_ratio": {"center": 1.52, "spread": 0.14},
+        "temp_c": {"center": 98.0, "spread": 3.8},
+        "si_al_ratio": {"center": 0.095, "spread": 0.04}
+      }
+    }
+  }
+}

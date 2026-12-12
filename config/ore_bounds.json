@@ -1,0 +1,30 @@
+{
+  "settling_velocity_m_h": {
+    "hard_min": 0.05,
+    "hard_max": 12.0,
+    "nominal_low": 0.65,
+    "nominal_high": 5.2
+  },
+  "rake_torque_pct": {
+    "warn_threshold": 68.0,
+    "turnover_limit": 84.0
+  },
+  "feed_pipe_kpa": {
+    "plug_pressure": 480.0,
+    "min_flow_for_pressure_m3h": 6.0
+  },
+  "underflow_density_kg_l": {
+    "min_valid": 1.12,
+    "max_valid": 1.68,
+    "turnover_spike": 1.62
+  },
+  "long_tail_high_si_al": {
+    "si_al_threshold": 0.135,
+    "min_settling_velocity": 0.18,
+    "max_settling_velocity": 1.45,
+    "min_preserved_weight": 0.85,
+    "ore_tags": ["HIGH_SI_AL", "DIASPORE_HARD", "REFRACTORY_TAIL"]
+  },
+  "fault_downweight_floor": 0.05,
+  "quarantine_weight": 0.0
+}

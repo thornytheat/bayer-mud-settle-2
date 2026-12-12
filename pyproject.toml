@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bayer-mud-settle"
+version = "0.1.0"
+description = "Bayer high-pressure digestion red-mud flocculation settling micro-batch sharded aggregation and batch-invariance engine."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+bayer-mud-settle = "bayer_mud_settle.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
