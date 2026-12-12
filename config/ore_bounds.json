@@ -7,7 +7,9 @@
   },
   "rake_torque_pct": {
     "warn_threshold": 68.0,
-    "turnover_limit": 84.0
+    "turnover_limit": 84.0,
+    "critical_limit": 95.0,
+    "signal_valid_min": 0.0
   },
   "feed_pipe_kpa": {
     "plug_pressure": 480.0,
@@ -16,15 +18,45 @@
   "underflow_density_kg_l": {
     "min_valid": 1.12,
     "max_valid": 1.68,
-    "turnover_spike": 1.62
+    "turnover_spike": 1.62,
+    "critical_spike": 1.72
+  },
+  "signal_quality": {
+    "missing_sentinel_values": [-999.0, -9999.0, 999999.0],
+    "core_channel_fields": [
+      "floc_dosage_gpt",
+      "solids_pct",
+      "caustic_ratio",
+      "temp_c",
+      "si_al_ratio",
+      "settling_velocity_m_h"
+    ],
+    "feature_channel_count": 5,
+    "min_present_core_channels": 1,
+    "quarantine_all_features_missing": true
+  },
+  "si_al_analyzer_guard": {
+    "plausible_min": 0.0,
+    "plausible_max": 1.0,
+    "extreme_magnitude": 1000000000000.0
   },
   "long_tail_high_si_al": {
     "si_al_threshold": 0.135,
     "min_settling_velocity": 0.18,
     "max_settling_velocity": 1.45,
     "min_preserved_weight": 0.85,
+    "suspected_tail_weight": 0.5,
     "ore_tags": ["HIGH_SI_AL", "DIASPORE_HARD", "REFRACTORY_TAIL"]
   },
   "fault_downweight_floor": 0.05,
-  "quarantine_weight": 0.0
+  "quarantine_weight": 0.0,
+  "guardrail_perf_limits": {
+    "bench_slurries": 600,
+    "max_elapsed_ms": 3000.0,
+    "max_tracemalloc_peak_kb": 200000.0,
+    "max_process_rss_kb": 262144.0,
+    "baseline_elapsed_ms": 225.0,
+    "baseline_peak_kb": 191.0,
+    "regression_ratio_limit": 1.5
+  }
 }

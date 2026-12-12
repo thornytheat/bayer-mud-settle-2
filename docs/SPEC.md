@@ -34,10 +34,16 @@
    - 命中哨兵值（`-999`、`-9999`、`999999`）或 `NaN/Inf` 时置缺失标记并映射至中心零点。
    - `spread <= 1e-30` 的零方差特征直接输出 `0`，避免除零。
    - 绝对值 `>= 1e12` 的极端输入（如 `1e120`）经 48 位精度对数有界压缩至 `[-scale_cap, +scale_cap]`，微小量级（如 `1e-120`）保持十进制精度无下溢异常。
-5. **物理围栏与长尾保留**：
+5. **物理围栏与长尾保留（分级裁定，底线阈值由 `config/ore_bounds.json` 配置）**：
    - 沉降速率越过硬边界 `[0.05, 12.0]` 或发生进料堵管（`feed_pipe_kpa >= 480` 且 `feed_flow_m3h <= 6.0`）时，直接隔离（权重乘子 `0`）。
+   - **完整性闸门**：6 个核心通道（5 项校准特征 + 沉降速率）全部为哨兵/NaN/Inf 时判 `FULLY_MISSING_TELEMETRY`；5 项成分特征全部缺失而目标仍在时判 `ALL_FEATURE_CHANNELS_MISSING`；二者均直接隔离（乘子 `0`），全缺失矿浆不进入归约、步进与对账。
    - 翻槽标志、耙架扭矩 `>= 84%`、底流密度 `>= 1.62` 命中两项及以上直接隔离，单项触发降至保底故障权重 `0.05`。
-   - 高硅铝比难沉降矿石（`si_al_ratio >= 0.135` 或矿石标签属于 `HIGH_SI_AL` / `DIASPORE_HARD` / `REFRACTORY_TAIL`）在无机械故障且沉降速率位于 `[0.18, 1.45]` 时，标记 `LONG_TAIL_PRESERVED` 并保护有效权重不低于 `0.85`。
+   - **严重单指标底线**：耙架扭矩 `>= 95%`（`rake_torque_pct.critical_limit`）或底流密度 `>= 1.72 kg/L`（`underflow_density_kg_l.critical_spike`）时，即使仅命中一项也直接隔离（`RAKE_TORQUE_CRITICAL_OVERLOAD` / `UNDERFLOW_DENSITY_CRITICAL_SPIKE`）。
+   - **扭矩断线检测**：`rake_torque_pct` 命中哨兵（`-999/-9999/999999`）、NaN/Inf 或低于 `signal_valid_min=0`（负值）时判 `RAKE_TORQUE_SIGNAL_LOST/INVALID`，不再静默放行：单独出现降至保底权重 `0.05`；与任一翻槽证据叠加时按多异常直接隔离。
+   - **硅铝比仪表极值防护**：`si_al_ratio` 为哨兵/非有限、`abs >= 1e12` 或超出物理可信带 `[0, 1]` 时标记 `SI_AL_ANALYZER_FAULT`，该读数**不得**作为高硅长尾证据，不得触发 `LONG_TAIL_PRESERVED` 的 `0.85` 保底；故障帧权重不得高于同帧替换为正常硅铝比读数的反事实裁决。
+   - 高硅铝比难沉降矿石（**有效** `si_al_ratio >= 0.135` 且位于可信带，或矿石标签属于 `HIGH_SI_AL` / `DIASPORE_HARD` / `REFRACTORY_TAIL`）在无机械应力（无扭矩预警 `>68%`、无密度越界）且沉降速率位于 `[0.18, 1.45]` 时，标记 `LONG_TAIL_PRESERVED` 并保护有效权重不低于 `0.85`；存在机械应力时保留软罚权、不抬回保底。
+   - **稀缺样本折中档**：硅铝比仪表故障但存在权威矿石标签佐证、且沉降速率位于慢沉降带时，改判 `LONG_TAIL_SUSPECTED`，按 `long_tail_high_si_al.suspected_tail_weight=0.5` 折扣保留（更强的其他罚权仍可继续压低），既杜绝故障极值穿透抬尾，又不一刀切损失稀缺难沉降样本。
+6. **管控底线核对命令**：`python3 -m bayer_mud_settle guard-check [--report PATH]` 执行 G1–G6 九项对抗核对（故障极值不抬尾、可信长尾/疑似档、全缺失排除、严重单指标与断线、五态等价、乱序分批归约、乱序幂等回放、换版回滚等价、600 矿浆耗时/内存预算），全部通过时进程退出码 `0`，否则 `1`；`scripts/guardrail_check.py` 进一步串联全量 unittest 并写出 `reports/guardrail_verification.json`。
 
 ## 3. 数值精度与五态等价验收指标
 
@@ -66,6 +72,7 @@
 - `python3 -m bayer_mud_settle demo [--db PATH]`：执行演示批次与五态等价验证，输出 JSON。
 - `python3 -m bayer_mud_settle bench [--slurries N] [--window-size W]`：输出含 `throughput_slurries_per_sec`、`p50_ms`、`p95_ms`、`peak_kb` 的 JSON 基准报告。
 - `python3 -m bayer_mud_settle fault-replay [--db PATH]`：执行极值/哨兵/长尾/翻槽注入、幂等重放、批次撤回及大偏移方差校验，输出 JSON。
+- `python3 -m bayer_mud_settle guard-check [--db PATH] [--report PATH]`：执行管控底线 G1–G6 九项对抗核对并输出 JSON（`overall_passed` 为总闸门，失败退出码 `1`）；`scripts/guardrail_check.py` 额外运行全量单测并落盘 `reports/guardrail_verification.json`。
 - `python3 -m bayer_mud_settle serve [--host HOST] [--port PORT] [--db PATH]`：启动多线程 HTTP 服务。
 
 ## 6. 契约扩展预留（二期规划）

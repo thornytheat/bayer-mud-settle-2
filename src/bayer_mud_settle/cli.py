@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import sys
+from pathlib import Path
 from typing import Sequence
 
 from bayer_mud_settle.http_api import create_http_server
@@ -26,6 +27,18 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_fault = sub.add_parser("fault-replay", help="Run fault injection, idempotency, retraction, and offset replay")
     p_fault.add_argument("--db", default=":memory:", help="SQLite database path (default: :memory:)")
+
+    p_guard = sub.add_parser(
+        "guard-check",
+        help="Run adjudicated guardrail checks (fault extremes, fully-missing, severe turnover, "
+        "torque disconnect, out-of-order/version rollback parity, 600-slurry budget)",
+    )
+    p_guard.add_argument("--db", default=":memory:", help="SQLite database path (default: :memory:)")
+    p_guard.add_argument(
+        "--report",
+        default=None,
+        help="Optional path to write the full JSON verification report (e.g. reports/guardrail_verification.json)",
+    )
 
     p_serve = sub.add_parser("serve", help="Start the Bayer mud settling HTTP JSON service")
     p_serve.add_argument("--host", default="0.0.0.0", help="Bind address (default: 0.0.0.0)")
@@ -68,6 +81,19 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(json.dumps(payload, ensure_ascii=False, indent=2))
             ok = bool(payload["idempotent_replay_detected"] and payload["high_offset_stable"])
             return 0 if ok else 1
+        finally:
+            pipeline.close()
+
+    if args.command == "guard-check":
+        pipeline = BayerMudSettlePipeline(db_path=args.db)
+        try:
+            payload = pipeline.run_guardrail_check()
+            if args.report:
+                report_path = Path(args.report)
+                report_path.parent.mkdir(parents=True, exist_ok=True)
+                report_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+            print(json.dumps(payload, ensure_ascii=False, indent=2))
+            return 0 if payload["overall_passed"] else 1
         finally:
             pipeline.close()
 

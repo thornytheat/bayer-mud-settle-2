@@ -1,0 +1,399 @@
+{
+  "delivery": {
+    "script": "scripts/guardrail_check.py",
+    "generated_at": "2026-12-12T01:06:51.072584+00:00",
+    "python": "3.11.2",
+    "platform": "Linux-7.2.12-orbstack-00394-gbecdd6130068-aarch64-with-glibc2.36",
+    "cwd": "/workspace"
+  },
+  "guardrail": {
+    "report": "bayer_mud_settle_guardrail_verification",
+    "generated_at": "2026-12-12T01:06:50.461161+00:00",
+    "overall_passed": true,
+    "check_count": 9,
+    "passed_count": 9,
+    "config_bottom_lines": {
+      "ore_bounds": {
+        "settling_velocity_m_h": {
+          "hard_min": 0.05,
+          "hard_max": 12.0,
+          "nominal_low": 0.65,
+          "nominal_high": 5.2
+        },
+        "rake_torque_pct": {
+          "warn_threshold": 68.0,
+          "turnover_limit": 84.0,
+          "critical_limit": 95.0,
+          "signal_valid_min": 0.0
+        },
+        "feed_pipe_kpa": {
+          "plug_pressure": 480.0,
+          "min_flow_for_pressure_m3h": 6.0
+        },
+        "underflow_density_kg_l": {
+          "min_valid": 1.12,
+          "max_valid": 1.68,
+          "turnover_spike": 1.62,
+          "critical_spike": 1.72
+        },
+        "signal_quality": {
+          "missing_sentinel_values": [
+            -999.0,
+            -9999.0,
+            999999.0
+          ],
+          "core_channel_fields": [
+            "floc_dosage_gpt",
+            "solids_pct",
+            "caustic_ratio",
+            "temp_c",
+            "si_al_ratio",
+            "settling_velocity_m_h"
+          ],
+          "feature_channel_count": 5,
+          "min_present_core_channels": 1,
+          "quarantine_all_features_missing": true
+        },
+        "si_al_analyzer_guard": {
+          "plausible_min": 0.0,
+          "plausible_max": 1.0,
+          "extreme_magnitude": 1000000000000.0
+        },
+        "long_tail_high_si_al": {
+          "si_al_threshold": 0.135,
+          "min_settling_velocity": 0.18,
+          "max_settling_velocity": 1.45,
+          "min_preserved_weight": 0.85,
+          "suspected_tail_weight": 0.5,
+          "ore_tags": [
+            "HIGH_SI_AL",
+            "DIASPORE_HARD",
+            "REFRACTORY_TAIL"
+          ]
+        },
+        "fault_downweight_floor": 0.05,
+        "quarantine_weight": 0.0,
+        "guardrail_perf_limits": {
+          "bench_slurries": 600,
+          "max_elapsed_ms": 3000.0,
+          "max_tracemalloc_peak_kb": 200000.0,
+          "max_process_rss_kb": 262144.0,
+          "baseline_elapsed_ms": 225.0,
+          "baseline_peak_kb": 191.0,
+          "regression_ratio_limit": 1.5
+        }
+      }
+    },
+    "checks": [
+      {
+        "id": "G1_FAULT_EXTREME_NO_TAIL_LIFT",
+        "title": "硅铝比分析仪故障极值不得误抬长尾权重",
+        "passed": true,
+        "detail": {
+          "cases": [
+            {
+              "input": {
+                "seq": 11,
+                "si_al_ratio": 999999.0,
+                "rake_torque_pct": 79.0,
+                "settling_velocity_m_h": 0.42
+              },
+              "action": "DOWNWEIGHTED",
+              "weight_multiplier": "0.679045",
+              "counterfactual_normal_si_weight": "0.679045",
+              "reasons": [
+                "ELEVATED_RAKE_TORQUE",
+                "SI_AL_ANALYZER_FAULT",
+                "LOW_SETTLING_VELOCITY_DRIFT"
+              ],
+              "passed": true
+            },
+            {
+              "input": {
+                "seq": 12,
+                "si_al_ratio": 1e+120,
+                "rake_torque_pct": 82.0,
+                "settling_velocity_m_h": 0.5
+              },
+              "action": "DOWNWEIGHTED",
+              "weight_multiplier": "0.566372",
+              "counterfactual_normal_si_weight": "0.566372",
+              "reasons": [
+                "ELEVATED_RAKE_TORQUE",
+                "SI_AL_ANALYZER_FAULT",
+                "LOW_SETTLING_VELOCITY_DRIFT"
+              ],
+              "passed": true
+            },
+            {
+              "input": {
+                "seq": 13,
+                "si_al_ratio": -999.0,
+                "rake_torque_pct": 45.0,
+                "settling_velocity_m_h": 0.42
+              },
+              "action": "DOWNWEIGHTED",
+              "weight_multiplier": "0.871882",
+              "counterfactual_normal_si_weight": "0.871882",
+              "reasons": [
+                "SI_AL_ANALYZER_FAULT",
+                "LOW_SETTLING_VELOCITY_DRIFT"
+              ],
+              "passed": true
+            },
+            {
+              "input": {
+                "seq": 14,
+                "si_al_ratio": 999999.0,
+                "rake_torque_pct": 88.0,
+                "settling_velocity_m_h": 0.3
+              },
+              "action": "DOWNWEIGHTED",
+              "weight_multiplier": "0.05",
+              "counterfactual_normal_si_weight": "0.05",
+              "reasons": [
+                "RAKE_TORQUE_OVERLOAD"
+              ],
+              "passed": true
+            }
+          ],
+          "bottom_line": "故障/哨兵/超可信带的 si_al 不得作为长尾证据，长尾保底 0.85 对其关闭；故障帧权重不得高于同帧正常读数裁决"
+        }
+      },
+      {
+        "id": "G2_LONG_TAIL_PROTECTION_BALANCED",
+        "title": "护住可信难沉降长尾，疑似稀缺样本折扣保留而非严拦",
+        "passed": true,
+        "detail": {
+          "genuine": {
+            "action": "LONG_TAIL_PRESERVED",
+            "weight": "1",
+            "evidence": "RATIO_TAG"
+          },
+          "ratio_only": {
+            "action": "LONG_TAIL_PRESERVED",
+            "weight": "1",
+            "evidence": "RATIO"
+          },
+          "tail_under_mechanical_stress": {
+            "action": "LONG_TAIL_PRESERVED",
+            "weight": "0.679045",
+            "reasons": [
+              "ELEVATED_RAKE_TORQUE",
+              "LONG_TAIL_HIGH_SI_AL_PRESERVED"
+            ]
+          },
+          "suspected_extreme": {
+            "action": "LONG_TAIL_SUSPECTED",
+            "weight": "0.5"
+          },
+          "suspected_sentinel": {
+            "action": "LONG_TAIL_SUSPECTED",
+            "weight": "0.5"
+          },
+          "bottom_line": "可信证据+慢沉降带+无机械应力 => >=0.85；故障仪表+权威标签 => LONG_TAIL_SUSPECTED=0.5"
+        }
+      },
+      {
+        "id": "G3_FULLY_MISSING_EXCLUDED",
+        "title": "全缺失矿浆隔离且不参与归约/步进/对账",
+        "passed": true,
+        "detail": {
+          "clean_reduction": {
+            "valid_count": 24,
+            "masked_count": 0,
+            "weight_sum": "26.6077",
+            "mean_target": "1.83131004788087658835600220988661177027702507169",
+            "target_variance": "0.06109243706434599757826593183",
+            "canonical_digest": "e429445a78b8c00a4096"
+          },
+          "dirty_reduction": {
+            "valid_count": 24,
+            "masked_count": 3,
+            "weight_sum": "26.6077",
+            "mean_target": "1.83131004788087658835600220988661177027702507169",
+            "target_variance": "0.06109243706434599757826593183",
+            "canonical_digest": "e429445a78b8c00a4096"
+          },
+          "dirty_fence": {
+            "quarantined": 3,
+            "downweighted": 0,
+            "long_tail_preserved": 0,
+            "fully_missing": 2,
+            "all_features_missing": 1,
+            "torque_signal_lost": 0,
+            "critical_single_quarantine": 0,
+            "suspected_long_tail": 0,
+            "analyzer_fault_tail_blocked": 0
+          },
+          "model_weights_identical": true,
+          "bottom_line": "全缺失帧权重 0 且不进入 canonical keys，注入前后充分统计量与模型逐位一致"
+        }
+      },
+      {
+        "id": "G4_SEVERE_SINGLE_AND_TORQUE_DISCONNECT",
+        "title": "严重单指标翻槽硬隔离，扭矩断线检出并降权",
+        "passed": true,
+        "detail": {
+          "cases": [
+            {
+              "case": "severe_rake_96_single",
+              "action": "QUARANTINED",
+              "weight": "0.0",
+              "reasons": [
+                "RAKE_TORQUE_CRITICAL_OVERLOAD",
+                "RAKE_TORQUE_OVERLOAD"
+              ],
+              "passed": true
+            },
+            {
+              "case": "severe_density_1_75_single",
+              "action": "QUARANTINED",
+              "weight": "0.0",
+              "reasons": [
+                "UNDERFLOW_DENSITY_CRITICAL_SPIKE",
+                "UNDERFLOW_DENSITY_SPIKE"
+              ],
+              "passed": true
+            },
+            {
+              "case": "torque_sentinel_minus_999",
+              "action": "DOWNWEIGHTED",
+              "weight": "0.05",
+              "reasons": [
+                "RAKE_TORQUE_SIGNAL_LOST"
+              ],
+              "passed": true
+            },
+            {
+              "case": "torque_nan_disconnect",
+              "action": "DOWNWEIGHTED",
+              "weight": "0.05",
+              "reasons": [
+                "RAKE_TORQUE_SIGNAL_LOST"
+              ],
+              "passed": true
+            },
+            {
+              "case": "torque_lost_with_bed_turnover",
+              "action": "QUARANTINED",
+              "weight": "0.0",
+              "reasons": [
+                "BED_TURNOVER_FLAG",
+                "RAKE_TORQUE_SIGNAL_LOST"
+              ],
+              "passed": true
+            },
+            {
+              "case": "ordinary_single_bed_flag_regression",
+              "action": "DOWNWEIGHTED",
+              "weight": "0.05",
+              "reasons": [
+                "BED_TURNOVER_FLAG"
+              ],
+              "passed": true
+            }
+          ],
+          "bottom_line": "rake>=95% 或密度>=1.72 单项隔离；断线哨兵/NaN 降保底 0.05，叠加翻槽证据隔离；普通单项仍 0.05"
+        }
+      },
+      {
+        "id": "G5A_FIVE_MODE_PARITY_AFTER_GUARD",
+        "title": "单条/不均微批/整批/乱序/分片五态对账一致",
+        "passed": true,
+        "detail": {
+          "passed": true,
+          "all_digests_identical": true,
+          "max_moment_diff": "3E-46",
+          "max_param_diff": "1.2E-49",
+          "reference_digest": "d40c84a9694105e5141f"
+        }
+      },
+      {
+        "id": "G5B_OUT_OF_ORDER_BATCH_REDUCTION",
+        "title": "乱序分批的分片合并与整批一次归约对账一致",
+        "passed": true,
+        "detail": {
+          "full_digest": "e04d8e34b31c316c77e8",
+          "forward_digest": "e04d8e34b31c316c77e8",
+          "shuffled_digest": "e04d8e34b31c316c77e8",
+          "valid_counts": [
+            53,
+            53,
+            53
+          ],
+          "max_abs_weight_target_diff": "0.0000"
+        }
+      },
+      {
+        "id": "G5C_SHUFFLED_ARRIVAL_IDEMPOTENT_REPLAY",
+        "title": "乱序重复批次按规范摘要幂等回放到同一修订",
+        "passed": true,
+        "detail": {
+          "first_revision": 1,
+          "replay_revision": 1,
+          "idempotent_replay": true
+        }
+      },
+      {
+        "id": "G5D_VERSION_SWITCH_ROLLBACK_PARITY",
+        "title": "换版后撤回旧版批次并跨版本重放，与新版本干净运行对账一致",
+        "passed": true,
+        "detail": {
+          "retract_revision": 3,
+          "replayed_batch_ids": [
+            "guard-ver-b"
+          ],
+          "rolled_back_state": {
+            "rule_version": "floc-v9",
+            "step_count": 1,
+            "bias": "1.64906995584334454589139836617011052378664103796",
+            "total_effective_weight": "6.2430"
+          },
+          "reference_state": {
+            "rule_version": "floc-v9",
+            "step_count": 1,
+            "bias": "1.64906995584334454589139836617011052378664103796",
+            "total_effective_weight": "6.2430"
+          },
+          "weights_identical": true
+        }
+      },
+      {
+        "id": "G6_600_SLURRY_TIME_MEMORY_BUDGET",
+        "title": "六百矿浆处理耗时与峰值内存不超现网管控底线",
+        "passed": true,
+        "detail": {
+          "benchmark": {
+            "slurries_processed": 600,
+            "window_size": 60,
+            "windows_executed": 10,
+            "elapsed_ms": 229.208,
+            "throughput_slurries_per_sec": 2617.71,
+            "p50_ms": 22.9784,
+            "p95_ms": 23.1297,
+            "peak_kb": 174.32
+          },
+          "process_max_rss_kb": 22156,
+          "limits": {
+            "max_elapsed_ms": 3000.0,
+            "max_tracemalloc_peak_kb": 200000.0,
+            "max_process_rss_kb": 262144.0,
+            "baseline_elapsed_ms": 225.0,
+            "regression_ratio_limit": 1.5
+          },
+          "elapsed_vs_baseline_ratio": 1.0187,
+          "baseline_regression_within_limit": true
+        }
+      }
+    ]
+  },
+  "unit_tests": {
+    "command": "python3 -m unittest discover -s tests -p test_*.py",
+    "returncode": 0,
+    "ran": 66,
+    "result": "OK",
+    "output_tail": "..................................................................\n----------------------------------------------------------------------\nRan 66 tests in 0.564s\n\nOK\n"
+  },
+  "overall_passed": true
+}

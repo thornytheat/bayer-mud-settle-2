@@ -24,6 +24,13 @@ PYTHONPATH=src python3 -m bayer_mud_settle bench --slurries 600 --window-size 60
 # 运行故障回放、幂等去重、迟到撤回与大偏移方差校验
 PYTHONPATH=src python3 -m bayer_mud_settle fault-replay
 
+# 运行管控底线对抗核对（故障极值不抬尾 / 全缺失不参算 / 严重单指标与扭矩断线 /
+# 乱序分批与换版回滚对账 / 600 矿浆耗时内存预算），输出 G1-G6 九项结果
+PYTHONPATH=src python3 -m bayer_mud_settle guard-check
+
+# 一键核对：九项底线 + 全量单测，并写出 reports/guardrail_verification.json
+python3 scripts/guardrail_check.py
+
 # 启动本机 HTTP JSON 服务（默认监听 8080）
 PYTHONPATH=src python3 -m bayer_mud_settle serve --host 127.0.0.1 --port 8080 --db ./bayer_mud.sqlite
 ```
@@ -34,7 +41,7 @@ PYTHONPATH=src python3 -m bayer_mud_settle serve --host 127.0.0.1 --port 8080 --
 
 - `slurry_window`：矿浆批次接入、半开时间窗 `[start, end)` 边界裁切、迟到水线过滤、停机/填充空槽掩码与规范键微批切分。
 - `floc_calibrate`：版本化絮凝剂加药量/固含比/苛性比/温度/硅铝比缩放、缺失哨兵隔离、极端尺度 (`1e120` / `1e-120`) 稳健压缩与零方差列防除零。
-- `thickener_fence`：沉降槽翻槽/耙架过载与进料堵管异常降权拦截、物理上下界裁决，同时保留高硅铝比难沉降矿石的长尾有效权重。
+- `thickener_fence`：沉降槽翻槽/耙架过载与进料堵管异常降权拦截、物理上下界裁决；内置全缺失帧完整性闸门、硅铝比仪表故障极值防护、严重单指标硬隔离（扭矩≥95%/密度≥1.72）、扭矩断线检出，以及“可信高硅长尾 ≥0.85 保留 / 仪表故障但有权威标签的稀缺样本 0.5 疑似档”的分级裁定，既防故障极值穿透抬尾，又不一刀切损失稀缺样本。
 - `autoclave_agg`：多沉降槽分片确定性归约，基于规范键排序与 48 位精度 `Decimal` 锚定差值矩合成器，在 `1e9 + delta` 大偏移场景下保持五态等价。
 - `clarify_step`：版本锁定的线性-二次混合沉降速率模型，按有效权重累计微批梯度、换版显式清零隔离并执行 L2 范数限幅更新。
 - `bauxite_ckpt`：SQLite WAL 检查点存储，管理规则版本表、槽位快照、幂等批次去重、乐观锁版本校验及迟到/错误批次原子撤回重放。
@@ -42,7 +49,7 @@ PYTHONPATH=src python3 -m bayer_mud_settle serve --host 127.0.0.1 --port 8080 --
 
 ## HTTP JSON 接口与配置
 
-默认配置位于 `config/thickener_cfg.json`（时间窗参数、步进超参、版本化校准规则）与 `config/ore_bounds.json`（物理边界、翻槽与堵管判定阈值、高硅铝比长尾保留规则）。
+默认配置位于 `config/thickener_cfg.json`（时间窗参数、步进超参、版本化校准规则）与 `config/ore_bounds.json`（物理边界、翻槽与堵管判定阈值、严重单指标/扭矩断线/全缺失闸门、硅铝比可信带、高硅铝比长尾保留与疑似折扣、600 矿浆性能预算）。所有管控底线阈值均为配置化裁定，`guard-check` 报告的 `config_bottom_lines` 会固化当次生效值。
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |

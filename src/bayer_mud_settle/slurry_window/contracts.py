@@ -60,16 +60,26 @@ class SlurryTelemetryRecord:
 
     @classmethod
     def from_mapping(cls, raw: Mapping[str, Any]) -> SlurryTelemetryRecord:
+        def as_float(value: Any) -> float:
+            # JSON null / None 表示通道缺失，归一为 NaN 缺失态，由校准与围栏完整性闸门处置；
+            # 非法字符串等仍由 float() 抛出 ValueError，由 HTTP 层返回 400。
+            return float("nan") if value is None else float(value)
+
         return cls(
             event_ts_ms=int(raw["event_ts_ms"]), autoclave_id=str(raw["autoclave_id"]),
             thickener_id=str(raw["thickener_id"]), sample_seq=int(raw["sample_seq"]),
-            floc_dosage_gpt=float(raw["floc_dosage_gpt"]), solids_pct=float(raw["solids_pct"]),
-            caustic_ratio=float(raw["caustic_ratio"]), temp_c=float(raw["temp_c"]),
-            si_al_ratio=float(raw["si_al_ratio"]), settling_velocity_m_h=float(raw["settling_velocity_m_h"]),
-            feed_flow_m3h=float(raw.get("feed_flow_m3h", 120.0)), rake_torque_pct=float(raw.get("rake_torque_pct", 42.0)),
-            feed_pipe_kpa=float(raw.get("feed_pipe_kpa", 210.0)), underflow_density_kg_l=float(raw.get("underflow_density_kg_l", 1.38)),
+            floc_dosage_gpt=as_float(raw["floc_dosage_gpt"]),
+            solids_pct=as_float(raw["solids_pct"]),
+            caustic_ratio=as_float(raw["caustic_ratio"]),
+            temp_c=as_float(raw["temp_c"]),
+            si_al_ratio=as_float(raw["si_al_ratio"]),
+            settling_velocity_m_h=as_float(raw["settling_velocity_m_h"]),
+            feed_flow_m3h=as_float(raw.get("feed_flow_m3h", 120.0)),
+            rake_torque_pct=as_float(raw.get("rake_torque_pct", 42.0)),
+            feed_pipe_kpa=as_float(raw.get("feed_pipe_kpa", 210.0)),
+            underflow_density_kg_l=as_float(raw.get("underflow_density_kg_l", 1.38)),
             ore_grade=str(raw.get("ore_grade", "STANDARD_BAUXITE")), slot_kind=str(raw.get("slot_kind", "ACTIVE")),
-            slot_weight=float(raw.get("slot_weight", 1.0)), is_idle_slot=bool(raw.get("is_idle_slot", False)),
+            slot_weight=as_float(raw.get("slot_weight", 1.0)), is_idle_slot=bool(raw.get("is_idle_slot", False)),
             bed_turnover_flag=bool(raw.get("bed_turnover_flag", False)), rule_version=str(raw.get("rule_version", "floc-v1")),
         )
 
